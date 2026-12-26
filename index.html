@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com; font-src https://fonts.gstatic.com; img-src data: blob: https://tiles.openfreemap.org https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com; connect-src data: blob: https://tiles.openfreemap.org https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.firebasedatabase.app https://*.firebaseio.com; worker-src blob:; child-src blob:; form-action 'none'; base-uri 'none'">
+<title>BikeGoal Live</title>
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#070b12;color:#eef3fa;font:16px/1.4 system-ui,sans-serif}
+#map{position:absolute;inset:0}
+#card{position:absolute;z-index:2;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));max-width:440px;padding:14px 18px;border-radius:20px;background:rgba(13,20,33,.94);border:1px solid #1d2a40}
+h1{font-size:20px;margin:0}
+#sub{color:#9fb0c8;font-size:14px;margin-top:2px}
+#sub.old{color:#ffc145}
+#nums{display:flex;gap:22px;margin-top:10px}
+#nums b{display:block;font-size:22px;line-height:1.2}
+#nums span{color:#9fb0c8;font-size:13px}
+#follow{position:absolute;z-index:2;right:12px;bottom:44px;width:56px;height:56px;padding:0;border:0;border-radius:18px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#follow i{display:block;width:38px;height:38px;margin:auto;border-radius:50%;background:radial-gradient(circle,#0b57f0 0 6px,#dde5fc 7px)}
+#layers{position:absolute;z-index:3;left:12px;bottom:44px;width:56px;height:56px;padding:15px;border:0;border-radius:18px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);color:#0b2a4a}
+#layers svg{display:block;width:26px;height:26px}
+#menu{position:absolute;z-index:3;left:12px;bottom:110px;width:230px;max-height:calc(100% - 130px);overflow:auto;padding:8px;border-radius:20px;background:rgba(13,20,33,.96);border:1px solid #1d2a40}
+#menu button{display:block;width:100%;min-height:48px;padding:0 14px;border:0;border-radius:14px;background:none;color:#eef3fa;font:600 16px system-ui,sans-serif;text-align:left}
+#menu button[aria-pressed=true]{background:#1d3f63}
+.maplibregl-ctrl-attrib{color:#222}
+#ask{position:absolute;z-index:5;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,6,12,.7);overflow:auto}
+#ask form{width:100%;max-width:420px;margin:auto;padding:20px;border-radius:24px;background:#0d1421;border:1px solid #1d2a40}
+#ask h2{margin:0 0 8px;font-size:20px}
+#ask p{margin:0 0 12px;color:#9fb0c8;font-size:15px}
+#ask a{color:#6bb8ff}
+#ask label{display:block;font-size:14px;margin-bottom:4px}
+#ask input{width:100%;height:50px;padding:0 14px;border:1px solid #3a4c6b;border-radius:12px;background:#070b12;color:#eef3fa;font:16px system-ui,sans-serif}
+#ask #wrong{color:#ff8a7a;margin:8px 0 0}
+#ask .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#ask button{min-height:48px;padding:0 18px;border:0;border-radius:24px;background:#1d2a40;color:#eef3fa;font:600 15px system-ui,sans-serif}
+#ask button[type=submit]{background:#2d9bff;color:#04101e}
+[hidden]{display:none!important}
+.me{width:26px;height:26px;border-radius:50%;background:#2be08a;border:4px solid #fff;box-shadow:0 0 0 7px rgba(43,224,138,.3)}
+.me.old{background:#ffc145;box-shadow:0 0 0 7px rgba(255,193,69,.3)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<main id="card"><h1 id="title">Live-Standort wird geladen</h1><div id="sub" role="status"></div>
+<div id="nums" hidden><div><b id="kmh"></b><span>km/h</span></div><div><b id="km"></b><span>km</span></div><div><b id="time"></b><span>unterwegs</span></div></div></main>
+<button id="follow" aria-label="Zum Standort" hidden><i></i></button>
+<div id="menu" hidden></div>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="asktitle" hidden><form>
+<h2 id="asktitle">Google Maps nutzen</h2>
+<p>Dafür brauchst du einmal einen eigenen Google-Schlüssel. Kostenlos gibt es ihn hier: <a href="https://developers.google.com/maps/documentation/javascript/demo-key" target="_blank" rel="noopener noreferrer">Schlüssel holen</a></p>
+<label for="key">Google-Schlüssel</label><input id="key" autocomplete="off" autocapitalize="off" spellcheck="false">
+<p id="wrong" role="alert" hidden></p>
+<p style="margin-top:12px">Er bleibt in diesem Browser gespeichert und geht nur an Google. Google sieht dann auch, welchen Ausschnitt du dir ansiehst.</p>
+<div class="row"><button type="submit">Speichern</button><button type="button" id="cancel">Abbrechen</button><button type="button" id="forget">Schlüssel löschen</button></div>
+</form></div>
+<button id="layers" aria-label="Karte auswählen" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3 3 8.5l9 5.5 9-5.5z"/><path d="m3 14 9 5.5 9-5.5"/></svg></button>
+<script src="maplibre-gl.js"></script>
+<script>
+'use strict';
+// Adresse: #<64 Zeichen Code>.<Datenbank>. Alles hinter dem # bleibt im Browser und geht nicht an den Betreiber der Webseite.
+var $=function(id){return document.getElementById(id)},enc=new TextEncoder();
+var match=/^#([0-9a-f]{64})\.([a-z0-9-]+(?:\.[a-z0-9-]+)?\.(?:firebasedatabase\.app|firebaseio\.com))$/.exec(location.hash);
+var last=null,ended=false,trail=[],following=true,view=null,failed=0;
+window.addEventListener('hashchange',function(){location.reload()});
+
+function say(title,sub){$('title').textContent=title;$('sub').textContent=sub||'';$('sub').className=''}
+function hex(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}
+function sha(t){return crypto.subtle.digest('SHA-256',enc.encode(t))}
+function bytes(b64){var s=atob(b64),r=new Uint8Array(s.length);for(var i=0;i<s.length;i++)r[i]=s.charCodeAt(i);return r}
+function de(n,d){return n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function ago(ms){var s=Math.max(0,Math.round(ms/1000));return s<5?'gerade eben':s<60?'vor '+s+' Sekunden':s<3600?'vor '+Math.floor(s/60)+' Min.':'vor '+Math.floor(s/3600)+' Std. '+Math.floor(s%3600/60)+' Min.'}
+
+// [Name, Stil bei OpenFreeMap, Farbe der Spur, Ansicht bei Google]
+var OPEN='https://tiles.openfreemap.org/styles/',MAPS={dunkel:['Dunkel','fiord','#2be08a'],hell:['Hell','liberty','#0b57f0'],schlicht:['Schlicht','positron','#0b57f0'],google:['Google Maps',null,'#0b57f0','roadmap'],gsatellit:['Google Satellit',null,'#2be08a','hybrid']};
+// Der Schlüssel liegt im Speicher des Browsers und nicht in einem Cookie: Cookies würden bei jedem Aufruf an den Betreiber der Webseite geschickt.
+var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}};
+function clean(t){t=(t||'').trim();return /^[A-Za-z0-9_-]{20,120}$/.test(t)?t:null}
+var gkey=clean(store.get('googleKey')),loadedKey=null,loading=null,chosen='dunkel',free='dunkel',wish=0,asked=null,refused=null,NO='Google lehnt den Schlüssel ab. Entweder stimmt er nicht, oder das Tageslimit ist erreicht.';
+(function(){var k=store.get('karte');if(MAPS.hasOwnProperty(k)&&(gkey||!MAPS[k][3]))chosen=k;if(!MAPS[chosen][3])free=chosen})();
+
+function freed(){following=false;$('follow').hidden=false}
+function box(){var d=document.createElement('div');d.style.cssText='position:absolute;inset:0';$('map').appendChild(d);return d}
+
+// Beide Karten können dasselbe: draw, move, north, pick, where, remove.
+function openView(at,zoom){
+  var d=box(),m,marker,styled=false;
+  try{m=new maplibregl.Map({container:d,style:OPEN+MAPS[chosen][1],center:at,zoom:zoom,dragRotate:false,attributionControl:{compact:false}})}catch(e){d.remove();return null}
+  m.on('click',function(){menu(false)});
+  m.on('dragstart',function(){menu(false);freed()});
+  ['rotatestart','pitchstart'].forEach(function(n){m.on(n,function(e){if(e.originalEvent)$('follow').hidden=false})});
+  // Kommt nach jedem Wechsel der Karte. Die Spur muss dann neu hinein.
+  m.on('style.load',function(){styled=true;m.addSource('spur',{type:'geojson',data:line()});
+    m.addLayer({id:'spur',type:'line',source:'spur',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':MAPS[chosen][2],'line-width':4,'line-opacity':.85}})});
+  var el=document.createElement('div');el.className='me';marker=new maplibregl.Marker({element:el}).setLngLat(at).addTo(m);
+  return{google:false,map:m,
+    draw:function(p){marker.setLngLat(p);if(styled)m.getSource('spur').setData(line())},
+    move:function(p){m.easeTo({center:p,duration:800})},
+    home:function(p){m.easeTo({center:p,bearing:0,pitch:0})},
+    old:function(o){el.classList.toggle('old',o)},
+    where:function(){var c=m.getCenter();return{at:[c.lng,c.lat],zoom:m.getZoom()}},
+    pick:function(k){styled=false;m.setStyle(OPEN+MAPS[k][1],{diff:false})},
+    remove:function(){m.remove();d.remove()}};
+}
+// Google zählt Zoomstufen mit kleineren Kacheln, deshalb liegt dieselbe Ansicht dort eine Stufe höher.
+function googleView(at,zoom){
+  var d=box(),G=google.maps,ll=function(p){return{lng:p[0],lat:p[1]}};
+  var m=new G.Map(d,{center:ll(at),zoom:zoom+1,mapTypeId:MAPS[chosen][3],renderingType:'VECTOR',headingInteractionEnabled:true,tiltInteractionEnabled:true,disableDefaultUI:true,gestureHandling:'greedy',clickableIcons:false,keyboardShortcuts:false,isFractionalZoomEnabled:true,maxZoom:20});
+  var trace=new G.Polyline({map:m,path:trail.map(ll),strokeColor:MAPS[chosen][2],strokeWeight:4,strokeOpacity:.85,clickable:false});
+  function dot(o){return{path:G.SymbolPath.CIRCLE,scale:11,fillColor:o?'#ffc145':'#2be08a',fillOpacity:1,strokeColor:'#fff',strokeWeight:4}}
+  var marker=new G.Marker({map:m,position:ll(at),icon:dot(false),clickable:false}),was=false;
+  m.addListener('click',function(){menu(false)});
+  m.addListener('dragstart',function(){menu(false);freed()});
+  m.addListener('heading_changed',function(){if(m.getHeading())$('follow').hidden=false});
+  m.addListener('tilt_changed',function(){if(m.getTilt())$('follow').hidden=false});
+  return{google:true,map:m,
+    draw:function(p){marker.setPosition(ll(p));trace.setPath(trail.map(ll))},
+    move:function(p){m.panTo(ll(p))},
+    home:function(p){m.setHeading(0);m.setTilt(0);m.panTo(ll(p))},
+    old:function(o){if(o!==was){was=o;marker.setIcon(dot(o))}},
+    // Lehnt Google den Schlüssel ab, kennt die Karte ihre Mitte nicht mehr.
+    where:function(){var c=m.getCenter(),z=m.getZoom();return{at:c?[c.lng(),c.lat()]:at,zoom:z>1?z-1:zoom}},
+    pick:function(k){m.setMapTypeId(MAPS[k][3]);trace.setOptions({strokeColor:MAPS[k][2]})},
+    remove:function(){G.event.clearInstanceListeners(m);trace.setMap(null);marker.setMap(null);d.remove()}};
+}
+// Googles Kartensoftware kommt erst dann von Google, wenn sie jemand auswählt.
+function loadGoogle(){
+  return loading||(loading=new Promise(function(ok,no){
+    var t=setTimeout(function(){no('zeit')},20000),x=document.createElement('script');loadedKey=gkey;
+    window.googleReady=function(){clearTimeout(t);ok()};
+    x.async=true;x.referrerPolicy='origin';x.onerror=function(){clearTimeout(t);no('netz')};
+    x.src='https://maps.googleapis.com/maps/api/js?key='+gkey+'&v=quarterly&loading=async&language=de&region=DE&callback=googleReady';
+    document.head.appendChild(x);
+  }).catch(function(e){loading=null;throw e}));
+}
+window.gm_authFailure=function(){
+  if(!MAPS[chosen][3])return;
+  var k=chosen;refused=loadedKey;choose(free);ask(k,NO);
+};
+
+function put(make){
+  var at=last&&typeof last.lat==='number'?[last.lon,last.lat]:null,w=view?view.where():{at:at,zoom:14};
+  if(!w.at)return;
+  if(view)view.remove();
+  view=make(w.at,w.zoom);
+  if(view&&at){view.draw(at);tick()}
+}
+async function choose(k){
+  var mine=++wish;menu(false);
+  if(MAPS[k][3]&&(!gkey||gkey===refused)){ask(k,gkey?NO:'');return}
+  if(MAPS[k][3]){
+    try{await loadGoogle()}catch(e){if(mine===wish){if(!view){chosen=free;start()}ask(k,'Google Maps lädt nicht. Prüfe dein Internet und versuche es noch einmal.')}return}
+    if(mine!==wish||ended)return;
+  }
+  chosen=k;if(!MAPS[k][3])free=k;store.set('karte',k);
+  if(!last||typeof last.lat!=='number')return;
+  if(view&&view.google===!!MAPS[k][3])view.pick(k);else start();
+}
+function start(){put(MAPS[chosen][3]?googleView:openView)}
+
+function menu(open){
+  $('menu').hidden=!open;$('layers').setAttribute('aria-expanded',open);
+  if(!open)return;
+  $('menu').textContent='';
+  function item(t,on,f){var b=document.createElement('button');b.textContent=t;if(on!==null)b.setAttribute('aria-pressed',on);b.onclick=f;$('menu').appendChild(b)}
+  Object.keys(MAPS).forEach(function(k){item(MAPS[k][0],k===chosen,function(){choose(k)})});
+  if(gkey)item('Google-Schlüssel ändern',null,function(){menu(false);ask(MAPS[chosen][3]?chosen:'google')});
+}
+$('layers').onclick=function(){menu($('menu').hidden)};
+
+function ask(k,problem){
+  asked=k;$('key').value=gkey||'';$('forget').hidden=!gkey;$('wrong').hidden=!problem;$('wrong').textContent=problem||'';$('ask').hidden=false;$('key').focus();
+}
+$('key').oninput=function(){$('wrong').hidden=true};
+$('cancel').onclick=function(){$('ask').hidden=true};
+$('forget').onclick=function(){store.set('googleKey',null);gkey=null;$('ask').hidden=true;if(MAPS[chosen][3])choose(free)};
+$('ask').onkeydown=function(e){if(e.key==='Escape')$('ask').hidden=true};
+$('ask').firstElementChild.onsubmit=function(e){
+  e.preventDefault();var k=clean($('key').value);
+  if(!k){$('wrong').textContent='Das sieht nicht nach einem Google-Schlüssel aus.';$('wrong').hidden=false;return}
+  gkey=k;store.set('googleKey',k);$('ask').hidden=true;
+  // Google lässt sich je Seitenaufruf nur mit einem Schlüssel laden.
+  if(loadedKey&&(loadedKey!==k||refused===k)){store.set('karte',asked);location.reload();return}
+  choose(asked);
+};
+function initMap(){
+  if(view)return;
+  $('layers').hidden=false;
+  if(MAPS[chosen][3])choose(chosen);else start();
+}
+function line(){return{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:trail.length>1?trail:[]}}}
+$('follow').onclick=function(){following=true;$('follow').hidden=true;if(last&&view)view.home([last.lon,last.lat])};
+
+function show(p){
+  last=p;ended=false;
+  if(typeof p.lat==='number'&&typeof p.lon==='number'){
+    var at=[p.lon,p.lat],before=trail[trail.length-1];
+    if(!before||before[0]!==at[0]||before[1]!==at[1])trail.push(at);
+    if(!view)initMap();
+    if(view){view.draw(at);if(following)view.move(at)}
+  }
+  tick();
+}
+function tick(){
+  if(!last||ended)return;
+  var where=typeof last.lat==='number',age=Date.now()-(where?last.t:last.n),old=where&&age>120000;
+  say((last.name||'Jemand')+' ist unterwegs',where?(old?'Kein Empfang? Letzter Standort ':'Standort ')+ago(age):'Wartet noch auf den ersten Standort');
+  $('sub').className=old?'old':'';if(view)view.old(old);
+  $('nums').hidden=!where;
+  if(where){$('kmh').textContent=old?'–':de(last.kmh||0,0);$('km').textContent=de((last.m||0)/1000,1);
+    var m=Math.max(0,Math.floor((Date.now()-last.s)/60000));$('time').textContent=Math.floor(m/60)+':'+('0'+m%60).slice(-2)+' h'}
+}
+function over(){
+  if(ended)return;ended=true;
+  say(last?'Das Teilen wurde beendet':'Hier wird gerade nichts geteilt',last?'Der Standort ist nicht mehr sichtbar.':'Der Link ist abgelaufen. Lass dir einen neuen schicken.');
+  // Wer zuschaut, sieht danach auch die Spur nicht mehr.
+  $('nums').hidden=true;$('follow').hidden=true;$('layers').hidden=true;$('ask').hidden=true;menu(false);if(view){view.remove();view=null}trail=[];last=null;
+}
+async function main(){
+  if(!match){say('Dieser Link ist unvollständig','Öffne den ganzen Link aus der Nachricht.');return}
+  if(!window.crypto||!crypto.subtle){say('Dieser Browser ist zu alt','Aktualisiere ihn oder nimm einen anderen.');return}
+  var id=hex(await sha('kanal:'+match[1])),key=await crypto.subtle.importKey('raw',await sha('schluessel:'+match[1]),'AES-GCM',false,['decrypt']);
+  var url='https://'+match[2]+'/live/'+id+'/d.json',seen='';
+  setInterval(tick,1000);
+  while(true){
+    try{
+      var r=await fetch(url,{cache:'no-store',credentials:'omit'});
+      if(r.status===401||r.status===403)over();
+      else if(r.ok){
+        var d=await r.json();
+        if(d===null)over();
+        else if(d!==seen){var b=bytes(d);show(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12)))));seen=d}
+        failed=0;
+      }else failed++;
+    }catch(e){failed++}
+    if(failed>2&&!last)say('Keine Verbindung','Prüfe dein Internet. Die Seite versucht es weiter.');
+    await new Promise(function(f){setTimeout(f,document.hidden||ended?15000:5000)});
+  }
+}
+main();
+</script>
+</body>
+</html>
