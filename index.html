@@ -197,7 +197,10 @@ $('follow').onclick=function(){following=true;$('follow').hidden=true;if(last&&v
 function show(p){
   last=p;ended=false;
   if(typeof p.lat==='number'&&typeof p.lon==='number'){
-    var at=[p.lon,p.lat],before=trail[trail.length-1];
+    var before=trail[trail.length-1];
+    // Über die Datumsgrenze: aus -179 wird 181, sonst liefe die Spur einmal um die Welt.
+    if(before)p.lon+=360*Math.round((before[0]-p.lon)/360);
+    var at=[p.lon,p.lat];
     if(!before||before[0]!==at[0]||before[1]!==at[1])trail.push(at);
     if(!view)initMap();
     if(view){view.draw(at);if(following)view.move(at)}
