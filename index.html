@@ -88,7 +88,7 @@ function box(){var d=document.createElement('div');d.style.cssText='position:abs
 // Beide Karten können dasselbe: draw, move, north, pick, where, remove.
 function openView(at,zoom){
   var d=box(),m,marker,styled=false;
-  try{m=new maplibregl.Map({container:d,style:OPEN+MAPS[chosen][1],center:at,zoom:zoom,dragRotate:false,attributionControl:{compact:false}})}catch(e){d.remove();return null}
+  try{m=new maplibregl.Map({container:d,style:OPEN+MAPS[chosen][1],center:at,zoom:zoom,attributionControl:{compact:false}})}catch(e){d.remove();return null}
   m.on('click',function(){menu(false)});
   m.on('dragstart',function(){menu(false);freed()});
   ['rotatestart','pitchstart'].forEach(function(n){m.on(n,function(e){if(e.originalEvent)$('follow').hidden=false})});
@@ -116,6 +116,19 @@ function googleView(at,zoom){
   m.addListener('dragstart',function(){menu(false);freed()});
   m.addListener('heading_changed',function(){if(m.getHeading())$('follow').hidden=false});
   m.addListener('tilt_changed',function(){if(m.getTilt())$('follow').hidden=false});
+  // Rechte Maustaste: ziehen kippt und dreht, wie bei den anderen Karten. Google selbst kann das nur mit Umschalt oder Strg.
+  var from=null;
+  function hold(e){if(e.button!==2)return;e.preventDefault();e.stopImmediatePropagation();
+    if(e.type==='pointerdown'){menu(false);from={x:e.clientX,y:e.clientY,h:m.getHeading()||0,t:m.getTilt()||0};d.setPointerCapture(e.pointerId)}}
+  d.addEventListener('pointerdown',hold,true);d.addEventListener('mousedown',hold,true);
+  d.addEventListener('contextmenu',function(e){e.preventDefault()});
+  d.addEventListener('pointermove',function(e){
+    if(!from)return;
+    if(!(e.buttons&2)){from=null;return}
+    e.stopImmediatePropagation();
+    m.moveCamera({heading:(from.h+(e.clientX-from.x)*.8+360)%360,tilt:Math.max(0,Math.min(67.5,from.t-(e.clientY-from.y)*.5))});
+  },true);
+  ['pointerup','pointercancel'].forEach(function(n){d.addEventListener(n,function(){from=null},true)});
   return{google:true,map:m,
     draw:function(p){marker.setPosition(ll(p));trace.setPath(trail.map(ll))},
     move:function(p){m.panTo(ll(p))},
