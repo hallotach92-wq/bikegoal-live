@@ -220,6 +220,11 @@ function over(){
   $('nums').hidden=true;$('follow').hidden=true;$('layers').hidden=true;$('ask').hidden=true;menu(false);if(view){view.remove();view=null}trail=[];last=null;
 }
 async function main(){
+  // #r… ist ein geteilter Recap. Den zeigt recap.js.
+  if(/^#r/.test(location.hash)){
+    say('Recap wird geladen');
+    var x=document.createElement('script');x.src='recap.js';x.onerror=function(){say('Der Recap lädt nicht','Prüfe dein Internet und lade die Seite neu.')};document.body.appendChild(x);return;
+  }
   if(!match){say('Dieser Link ist unvollständig','Öffne den ganzen Link aus der Nachricht.');return}
   if(!window.crypto||!crypto.subtle){say('Dieser Browser ist zu alt','Aktualisiere ihn oder nimm einen anderen.');return}
   var id=hex(await sha('kanal:'+match[1])),key=await crypto.subtle.importKey('raw',await sha('schluessel:'+match[1]),'AES-GCM',false,['decrypt']);
