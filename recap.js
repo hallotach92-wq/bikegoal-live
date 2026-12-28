@@ -11,7 +11,7 @@ var css=document.createElement('style');css.textContent=
 '#frame{position:relative;height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 0 calc(10px + env(safe-area-inset-bottom))}'+
 '#steps{display:flex;gap:4px;padding:0 14px}#steps i{flex:1;height:4px;border-radius:2px;background:rgba(238,243,250,.25);overflow:hidden}#steps i::after{content:"";display:block;height:100%;width:0;background:#eef3fa;transition:width .45s}#steps i.on::after{width:100%}'+
 '#head{padding:12px 24px;font-weight:700}'+
-'#page{flex:1;overflow:auto;padding:12px 24px 24px;outline:0;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}'+
+'#page{flex:1;overflow:auto;touch-action:pan-y;padding:12px 24px 24px;outline:0;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}'+
 '#page>*{animation:in .6s cubic-bezier(.16,1,.3,1) both}@keyframes in{from{opacity:0;transform:translateY(36px)}}'+
 '#nav{display:flex;justify-content:space-between;padding:8px 16px}#nav button{min-height:48px;padding:0 24px;border:0;border-radius:24px;background:#2e9bff;color:#04101e;font:600 16px system-ui,sans-serif}#nav #prev{background:none;color:#6bb8ff}#nav button:focus-visible{outline:3px solid #fff}'+
 '#story h2{font-size:28px;line-height:1.2;margin:0 0 28px}#story .huge{font-size:76px;line-height:1;font-weight:900;letter-spacing:-2px;font-variant-numeric:tabular-nums}#story .big{font-size:44px;line-height:1.1;font-weight:900;letter-spacing:-1px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}'+
@@ -102,8 +102,10 @@ function open(r){
   }
   prev.onclick=function(){go(at-1)};next.onclick=function(){go(at<list.length-1?at+1:0)};
   document.addEventListener('keydown',function(e){if(e.key==='ArrowRight')go(at+1);if(e.key==='ArrowLeft')go(at-1)});
-  var x0=null,y0=0;page.addEventListener('pointerdown',function(e){x0=e.clientX;y0=e.clientY});
-  window.addEventListener('pointerup',function(e){if(x0===null)return;var dx=e.clientX-x0,dy=e.clientY-y0;x0=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)go(at+(dx<0?1:-1))});
+  var x0=null,y0=0,t0=0;page.addEventListener('pointerdown',function(e){if(e.isPrimary===false||e.button>0){x0=null;return}x0=e.clientX;y0=e.clientY;t0=e.timeStamp});
+  window.addEventListener('pointerup',function(e){if(x0===null)return;var dx=e.clientX-x0,dy=e.clientY-y0,x0t=x0;x0=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)go(at+(dx<0?1:-1));
+    // Kurzes Tippen: rechts vor, links zurück, wie bei Spotify.
+    else if(Math.abs(dx)<10&&Math.abs(dy)<10&&e.timeStamp-t0<400){var q=page.getBoundingClientRect();go(at+(x0t-q.left<q.width/3?-1:1))}});
   window.addEventListener('pointercancel',function(e){x0=null});
   go(0);
   // Bleibt die Seite offen, holt sie jede Minute den neuen Stand. Am 7. Januar verschwindet er pünktlich.
