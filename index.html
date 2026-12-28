@@ -207,6 +207,13 @@ function initMap(){
 function line(){return{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:trail.length>1?trail:[]}}}
 $('follow').onclick=function(){following=true;$('follow').hidden=true;if(last&&view)view.home([last.lon,last.lat])};
 
+// Der ganze Weg der Tour, wie die App ihn mitschickt.
+function way(s){
+  var i=0,a=0,o=0,r=[];s=s.replace(/!/g,'\\');
+  function n(){var b,h=0,v=0;do{b=s.charCodeAt(i++)-63;v|=(b&31)<<h;h+=5}while(b>=32);return v&1?~(v>>1):v>>1}
+  while(i<s.length){a+=n();o+=n();r.push([o/1e5,a/1e5])}
+  return r;
+}
 function show(p){
   last=p;ended=false;
   if(typeof p.lat==='number'&&typeof p.lon==='number'){
@@ -214,6 +221,10 @@ function show(p){
     // Über die Datumsgrenze: aus -179 wird 181, sonst liefe die Spur einmal um die Welt.
     if(before)p.lon+=360*Math.round((before[0]-p.lon)/360);
     var at=[p.lon,p.lat];
+    if(typeof p.l==='string'&&p.l){
+      trail=way(p.l);before=trail[trail.length-1];
+      for(var i=trail.length-1,next=at;i>=0;next=trail[i--])trail[i][0]+=360*Math.round((next[0]-trail[i][0])/360);
+    }
     if(!before||before[0]!==at[0]||before[1]!==at[1])trail.push(at);
     if(!view)initMap();
     if(view){view.draw(at);if(following)view.move(at)}
