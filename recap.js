@@ -51,13 +51,15 @@ function pages(r){
     function go(t){if(t0===null)t0=t+(delay||250);var q=Math.max(0,Math.min(1,(t-t0)/1300));e.textContent=f(v*(1-Math.pow(1-q,4)));if(q<1&&e.isConnected)requestAnimationFrame(go)}requestAnimationFrame(go);return e}
   function tint(e,c){e.style.color=c;return e}
   function row(b,c,rank,title,sub,value,share){var x=el('div','row'),g=el('div','grow'),l=el('div','line'),t=el('div','track'),i=el('i');x.appendChild(tint(el('div','rank',rank),c));l.appendChild(el('span','',title));l.appendChild(el('span','',value));g.appendChild(l);g.appendChild(el('div','soft',sub)).style.marginTop='0';i.style.cssText='background:'+c+';animation-delay:'+(.2+rank*.13)+'s;width:'+Math.max(2,Math.min(100,share*100))+'%';t.appendChild(i);g.appendChild(t);x.appendChild(g);b.appendChild(x)}
+  // Steht auf der Seite, die zur Einheit des Ziels gehört.
+  function goal(b,v,g,unit){var ok=v>=g;b.appendChild(el('div','mid','Das Ziel waren '+de(g,0)+' '+unit+'.'));b.appendChild(tint(el('div','mid',ok?'Das sind '+num(v-g,1)+' '+unit+' mehr als geplant!':'Dafür fehlen noch '+num(g-v+.0999,1)+' '+unit+'.'),ok?'#2be08a':''))}
   page(function(b,c){b.appendChild(wheel());b.appendChild(el('h2','',who?'Das Radjahr von '+who:'Ein Jahr auf dem Rad')).style.fontSize='36px';b.appendChild(el('div','huge',r.year));
     var u=el('div','unit',many(r.tours,'Tour','Touren')+' an '+many(r.days,'Tag','Tagen'));u.style.marginTop='16px';b.appendChild(u);
     if(r.live)b.appendChild(el('div','soft','Zwischenstand. Bis zum 1. Januar kann noch etwas dazukommen.'))});
   page(function(b,c){b.appendChild(el('h2','','So lange ging es wirklich aufs Rad'));tint(count(b,h,function(v){return num(v,1)},'huge'),c);b.appendChild(el('div','unit','Stunden'));
-    b.appendChild(el('div','mid','Das Ziel waren '+de(r.goal,0)+' Stunden.'));var ok=r.sec>=r.goal*3600;b.appendChild(tint(el('div','mid',ok?'Das sind '+num(h-r.goal,1)+' Stunden mehr als geplant!':'Dafür fehlen noch '+num(r.goal-h+.0999,1)+' Stunden.'),ok?'#2be08a':''));
+    if(!r.goalKm)goal(b,h,r.goal,'Stunden');
     b.appendChild(el('div','soft','Das entspricht '+num(h/24,1)+' ganzen Tagen im Sattel.'))});
-  page(function(b,c){b.appendChild(el('h2','','So weit ging es'));tint(count(b,km,function(v){return num(v,1)},'huge'),c);b.appendChild(el('div','unit','Kilometer'));
+  page(function(b,c){b.appendChild(el('h2','','So weit ging es'));tint(count(b,km,function(v){return num(v,1)},'huge'),c);b.appendChild(el('div','unit','Kilometer'));if(r.goalKm)goal(b,km,r.goalKm,'Kilometer');
     b.appendChild(el('div','mid',km>=800?'Das ist etwa '+num(km/800,1)+'-mal von Hamburg nach München.':'Das sind im Schnitt '+num(km/Math.max(1,r.tours),1)+' km pro Tour.'));b.appendChild(el('div','soft','Oder '+num(km/400.75,1)+' Prozent einmal um die Erde.'));
     if(speed){b.appendChild(el('div','mid','Dabei im Schnitt')).style.marginTop='32px';tint(count(b,speed,function(v){return num(v,1)+' km/h'},'big',700),c)}});
   function top(title,list,size,text){if(list.length)page(function(b,c){b.appendChild(el('h2','',title));list.forEach(function(x,i){row(b,c,i+1,x.n,day(x.d),text(x),size(x)/Math.max(1,size(list[0])))})})}
